@@ -1,0 +1,29 @@
+"on":
+    push:
+        branches:
+            - main
+name: Deploy to run8051-app
+jobs:
+    porter-deploy:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            id-token: write
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+            - name: Set Github tag
+              id: vars
+              run: echo "sha_short=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+            - name: Setup porter
+              uses: porter-dev/setup-porter@v0.2.0
+            - name: Deploy stack
+              timeout-minutes: 30
+              run: porter apply
+              env:
+                PORTER_APPLICATION_ID: 0d6b8f60-ac34-484c-9637-a79297731941
+                PORTER_CLUSTER: "1"
+                PORTER_DEPLOYMENT_TARGET_ID: 2b9a17c0-70f8-4d58-a043-a158b4885633
+                PORTER_HOST: https://noe-dev.withporter.run
+                PORTER_PROJECT: "1"
+                PORTER_TAG: ${{ steps.vars.outputs.sha_short }}
