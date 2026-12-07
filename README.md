@@ -113,3 +113,5 @@ curl -X POST http://localhost:5002/api/requests \
   -H "Content-Type: application/json" \
   -d '{"test": "data"}'
 ```
+
+RUN-8051 preview test after template delete.
