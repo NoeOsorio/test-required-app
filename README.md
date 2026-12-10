@@ -55,3 +55,4 @@ curl localhost:5000/checks
 ```
 
 RUN-8462 preview check.
+Rerun with the pinned runner.
