@@ -1,115 +1,55 @@
-# Flask API - Infrastructure Test
+# test-required-app
 
-A simple Flask API for infrastructure testing with health check and request handling endpoints.
+A small Flask app for testing Porter features end to end. It has no `Dockerfile`
+on purpose, so every deploy exercises Porter's buildpack build
+(`heroku/builder` + `heroku/python`, Python version from `.python-version`).
 
-## Endpoints
+Each Porter feature is switched on by an environment variable. A check whose
+variable is not set reports `skip`, so the same app works for a bare deploy and
+for one with every addon attached.
 
-### `GET /health`
+## Processes (`Procfile`)
 
-Health check endpoint that returns the API status.
+| Process | Command | Porter service type |
+|---|---|---|
+| `web` | `gunicorn app:app --bind 0.0.0.0:${PORT:-5000}` | Web service, port `5000` |
+| `worker` | `python tasks.py worker` | Worker: logs a heartbeat every `HEARTBEAT_SECONDS` (default 30) and exits cleanly on `SIGTERM` |
+| `job` | `python tasks.py job` | Job or cron job: runs every check, exits `1` if any fails |
+| `release` | `python tasks.py predeploy` | Pre-deploy: records the deploy in Postgres |
 
-**Response:**
+For private networking, add a second web service with the same command as `web`
+and no public domain, then point `PRIVATE_SERVICE_URL` at its internal URL.
 
-```json
-{
-  "status": "healthy",
-  "timestamp": "2024-01-01T12:00:00.000000"
-}
-```
+## Checks
 
-### `GET /api/requests`
+`GET /checks` runs every check and returns `200` when none fails, `503`
+otherwise. `GET /checks/<name>` runs one.
 
-Handle GET requests and return request information.
+| Check | Enabled by | Passes when |
+|---|---|---|
+| `postgres` | `DB_URL` | It can connect, write and read back a row |
+| `predeploy` | `DB_URL` | The `porter_deploys` table has rows written by the pre-deploy job; `runs` counts deploys |
+| `redis` | `REDIS_URL` | It can `SET` and `GET` a key |
+| `private-network` | `PRIVATE_SERVICE_URL` | `GET <url>/health` answers from inside the cluster |
+| `env` | `REQUIRED_ENV_VARS` (comma-separated names) | Every listed variable exists; only names are reported, never values |
 
-**Response:**
+`DB_URL` and `REDIS_URL` are the names Porter puts in the environment group of a
+Postgres or Redis datastore, so attaching that group to the app enables the
+check.
 
-```json
-{
-  "method": "GET",
-  "message": "Request received",
-  "timestamp": "2024-01-01T12:00:00.000000",
-  "headers": {...}
-}
-```
+## Other endpoints
 
-### `POST /api/requests`
+- `GET /health`: liveness and readiness probe target.
+- `GET|POST /api/requests`: echoes the method, headers and (for `POST`) the body,
+  to inspect what reaches the app through the load balancer.
+- `POST /load?seconds=N`: burns one CPU core for `N` seconds (max 300) in the
+  background, to trigger autoscaling.
 
-Handle POST requests and return request data.
-
-**Request Body:** JSON or form data
-
-**Response:**
-
-```json
-{
-  "method": "POST",
-  "message": "Request received",
-  "timestamp": "2024-01-01T12:00:00.000000",
-  "data": {...},
-  "headers": {...}
-}
-```
-
-## Installation
-
-1. Create a virtual environment:
+## Running locally
 
 ```bash
-python3 -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-```
-
-2. Install dependencies:
-
-```bash
+python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-```
-
-## Running Locally
-
-### Development Mode
-
-```bash
-python app.py
-```
-
-The API will be available at `http://localhost:5002`
-
-### Production Mode (using Gunicorn)
-
-```bash
-gunicorn -w 4 -b 0.0.0.0:5002 app:app
-```
-
-## Environment Variables
-
-- `HOST`: Server host (default: `0.0.0.0`)
-- `PORT`: Server port (default: `5002`)
-- `DEBUG`: Enable debug mode (default: `False`)
-
-## Production Deployment
-
-For production deployment, use Gunicorn as the WSGI server:
-
-```bash
-gunicorn -w 4 -b 0.0.0.0:${PORT:-5002} app:app
-```
-
-The number of workers (`-w 4`) can be adjusted based on your server's CPU cores (typically 2-4x CPU cores).
-
-## Testing
-
-Test the endpoints using curl:
-
-```bash
-# Health check
-curl http://localhost:5002/health
-
-# GET request
-curl http://localhost:5002/api/requests
-
-# POST request
-curl -X POST http://localhost:5002/api/requests \
-  -H "Content-Type: application/json" \
-  -d '{"test": "data"}'
+gunicorn app:app --bind 0.0.0.0:5000
+curl localhost:5000/checks
 ```
