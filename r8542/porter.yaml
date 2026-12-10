@@ -7,13 +7,13 @@ requiredApps:
   - name: r8542-req-a
   - name: r8542-req-b
 initialDeploy:
-  run: sh -c 'sleep 60; exit 0'
+  run: sleep 60
   cpuCores: 0.1
   ramMegabytes: 64
 services:
   - name: web
     type: web
-    run: sh -c 'mkdir -p /w && echo trigger > /w/index.html && httpd -f -p 8080 -h /w'
+    run: httpd -f -p 8080
     port: 8080
     cpuCores: 0.1
     ramMegabytes: 64
