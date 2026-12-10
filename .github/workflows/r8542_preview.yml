@@ -15,23 +15,6 @@ jobs:
       uses: actions/checkout@v4
     - name: Setup porter
       uses: porter-dev/setup-porter@v0.2.0
-    - name: Create or update the preview template
-      run: |
-        set -euo pipefail
-        api="$PORTER_HOST/api/projects/$PORTER_PROJECT/clusters/$PORTER_CLUSTER/apps"
-        b64yaml=$(base64 -w0 r8542/porter.yaml)
-        proto=$(curl -sS --fail-with-body -H "Authorization: Bearer $PORTER_TOKEN" -H 'Content-Type: application/json' \
-          -d "{\"b64_yaml\":\"$b64yaml\",\"app_name\":\"r8542-trigger\"}" "$api/parse" | jq -r .b64_app_proto)
-        curl -sS --fail-with-body -H "Authorization: Bearer $PORTER_TOKEN" -H 'Content-Type: application/json' \
-          -d "{\"b64_app_proto\":\"$proto\",\"variables\":{},\"secrets\":{},\"base_deployment_target_id\":\"2b9a17c0-70f8-4d58-a043-a158b4885633\"}" \
-          "$api/r8542-trigger/templates"
-        echo
-        curl -sS -H "Authorization: Bearer $PORTER_TOKEN" "$api/r8542-trigger/templates" | jq -c '{has_template: (.template_b64_app_proto != null)}' || true
-      env:
-        PORTER_CLUSTER: 1
-        PORTER_HOST: https://noe-dev.withporter.run
-        PORTER_PROJECT: 1
-        PORTER_TOKEN: ${{ secrets.PORTER_APP_1_1 }}
     - name: Deploy preview environment
       timeout-minutes: 20
       run: porter apply -f ./r8542/porter.yaml --preview --no-build
