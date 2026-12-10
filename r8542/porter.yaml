@@ -1,0 +1,15 @@
+version: v2
+name: r8542-trig-noinit
+image:
+  repository: busybox
+  tag: "1.36"
+requiredApps:
+  - name: r8542-req-a
+  - name: r8542-req-b
+services:
+  - name: web
+    type: web
+    run: httpd -f -p 8080
+    port: 8080
+    cpuCores: 0.1
+    ramMegabytes: 64
