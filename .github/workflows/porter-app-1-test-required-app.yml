@@ -17,6 +17,10 @@ jobs:
               run: echo "sha_short=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
             - name: Setup porter
               uses: porter-dev/setup-porter@v0.2.0
+              # CLI <= 0.69.15 calls GET /registries before building, which the
+              # OIDC job's custom role is denied; 0.69.16+ skips it for known apps.
+              with:
+                allow_unstable: true
             - name: Deploy stack
               timeout-minutes: 30
               run: porter apply
